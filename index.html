@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardápio NFC — Coleta e Arte QR</title>
+<style>
+:root{--laranja:#e85d04;--preto:#1c1917;--fundo:#faf7f2;--cartao:#fff;--borda:#e7ddd2;--texto:#292524;--suave:#78716c}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--fundo);color:var(--texto)}
+header{background:var(--preto);color:#fff;padding:20px 16px}header h1{margin:0;font-size:22px}header p{margin:6px 0 0;color:#d6d3d1;font-size:14px}
+main{max-width:980px;margin:0 auto;padding:16px;display:grid;gap:16px}
+@media(min-width:820px){main{grid-template-columns:1fr 380px}}
+section{background:var(--cartao);border:1px solid var(--borda);border-radius:16px;padding:16px}
+h2{margin:0 0 12px;font-size:17px}label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--borda);border-radius:10px;font-size:15px;background:#fff}
+textarea{min-height:70px}.linha{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer}
+.principal{background:var(--laranja);color:#fff;width:100%;margin-top:16px}
+.secundario{background:#fff;border:1px solid var(--borda);color:var(--texto)}
+.botoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+#previa{width:100%;height:auto;border:1px solid var(--borda);border-radius:12px;background:#fff}
+.dica{font-size:13px;color:var(--suave);line-height:1.5}
+.salvo{border:1px solid var(--borda);border-radius:12px;padding:10px;margin-top:10px;font-size:14px}
+.salvo button{padding:7px 12px;font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+<h1>Cardápio Digital NFC</h1>
+<p>Colete os dados do comércio, gere a arte do QR Code no tamanho do suporte, baixe e compartilhe.</p>
+</header>
+<main>
+<section>
+<h2>Dados do comércio</h2>
+<label>Nome do comércio *</label>
+<input id="nome" placeholder="Ex.: Pizzaria do Zé">
+<div class="linha">
+<div><label>Responsável</label><input id="responsavel" placeholder="Nome de quem atendeu"></div>
+<div><label>WhatsApp da loja</label><input id="whatsapp" placeholder="(51) 99999-9999" inputmode="tel"></div>
+</div>
+<div class="linha">
+<div><label>Instagram</label><input id="instagram" placeholder="@loja"></div>
+<div><label>Bairro / endereço</label><input id="endereco" placeholder="Bairro, Viamão"></div>
+</div>
+<label>Tipo de destino</label>
+<select id="tipo">
+<option>Cardápio digital</option><option>Avaliação no Google</option><option>Instagram</option>
+<option>WhatsApp</option><option>Pix</option><option>Wi-Fi</option><option>Outro link</option>
+</select>
+<label>Link que o QR Code e a etiqueta NFC vão abrir *</label>
+<input id="link" placeholder="https://...">
+<label>Frase da arte</label>
+<input id="frase" value="Encoste o celular ou escaneie">
+<div class="linha">
+<div><label>Tamanho do suporte</label>
+<select id="tamanho">
+<option value="105x148">A6 — 10,5 x 14,8 cm</option>
+<option value="100x150">10 x 15 cm</option>
+<option value="100x100">10 x 10 cm</option>
+<option value="110x160">11 x 16 cm</option>
+<option value="90x110">9 x 11 cm</option>
+</select></div>
+<div><label>Cor principal</label><input id="cor" type="color" value="#e85d04"></div>
+</div>
+<div class="linha">
+<div><label>Quantidade de displays</label><input id="quantidade" type="number" min="1" value="1"></div>
+<div><label>Preço combinado (R$)</label><input id="preco" placeholder="79,90" inputmode="decimal"></div>
+</div>
+<label>Observações</label>
+<textarea id="obs" placeholder="Horário, taxa de entrega, o que o dono pediu..."></textarea>
+<button class="principal" id="gerar">Gerar arte do QR Code</button>
+<p class="dica">Depois de gerar: baixe a arte, imprima no tamanho do suporte, cole a etiqueta NFC em branco atrás do cartão e grave o mesmo link nela com o aplicativo NFC Tools. Não bloqueie a etiqueta.</p>
+</section>
+
+<section>
+<h2>Arte pronta</h2>
+<canvas id="previa" width="630" height="888"></canvas>
+<div class="botoes">
+<button class="secundario" id="baixar">Baixar arte PNG</button>
+<button class="secundario" id="compartilhar">Compartilhar</button>
+<button class="secundario" id="copiar">Copiar resumo</button>
+<button class="secundario" id="salvar">Salvar comércio</button>
+</div>
+<h2 style="margin-top:20px">Comércios salvos neste aparelho</h2>
+<div id="lista"><p class="dica">Nenhum comércio salvo ainda.</p></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+<script>
+const $=id=>document.getElementById(id);
+const campos=['nome','responsavel','whatsapp','instagram','endereco','tipo','link','frase','tamanho','cor','quantidade','preco','obs'];
+function dados(){const d={};campos.forEach(c=>d[c]=$(c).value.trim());return d}
+function preencher(d){campos.forEach(c=>{if(d[c]!==undefined)$(c).value=d[c]});gerar()}
+function quebrar(ctx,texto,x,y,largura,altura){const palavras=texto.split(' ');let linha='',yy=y;
+ for(const p of palavras){const teste=linha?linha+' '+p:p;
+  if(ctx.measureText(teste).width>largura&&linha){ctx.fillText(linha,x,yy);linha=p;yy+=altura}else linha=teste}
+ if(linha)ctx.fillText(linha,x,yy);return yy}
+function gerar(){
+ const d=dados(),[wmm,hmm]=d.tamanho.split('x').map(Number);
+ const escala=6,canvas=$('previa');canvas.width=wmm*escala;canvas.height=hmm*escala;
+ const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+ ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle=d.cor||'#e85d04';ctx.fillRect(0,0,W,H*0.16);
+ ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.font='bold '+Math.round(W*0.085)+'px system-ui,sans-serif';
+ quebrar(ctx,(d.nome||'Nome do comércio').toUpperCase(),W/2,H*0.075,W*0.88,W*0.095);
+ ctx.fillStyle='#1c1917';ctx.font='bold '+Math.round(W*0.062)+'px system-ui,sans-serif';
+ ctx.fillText(d.tipo==='Cardápio digital'?'CARDÁPIO DIGITAL':d.tipo.toUpperCase(),W/2,H*0.225);
+ const link=d.link||'https://central-d7800.web.app/';
+ if(typeof qrcode==='function'){
+  const qr=qrcode(0,'M');qr.addData(link);qr.make();
+  const n=qr.getModuleCount(),lado=Math.min(W*0.72,H*0.46),cel=lado/n,x0=(W-lado)/2,y0=H*0.27;
+  ctx.fillStyle='#ffffff';ctx.fillRect(x0-cel*2,y0-cel*2,lado+cel*4,lado+cel*4);
+  ctx.fillStyle='#000000';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))ctx.fillRect(x0+c*cel,y0+r*cel,Math.ceil(cel),Math.ceil(cel));
+ }else{
+  ctx.fillStyle='#78716c';ctx.font=Math.round(W*0.045)+'px system-ui,sans-serif';
+  ctx.fillText('Carregando gerador de QR...',W/2,H*0.48);setTimeout(gerar,700);
+ }
+ ctx.fillStyle='#1c1917';ctx.font='bold '+Math.round(W*0.055)+'px system-ui,sans-serif';
+ quebrar(ctx,d.frase||'Encoste o celular ou escaneie',W/2,H*0.80,W*0.86,W*0.065);
+ ctx.fillStyle=d.cor||'#e85d04';ctx.font='bold '+Math.round(W*0.05)+'px system-ui,sans-serif';
+ ctx.fillText('NFC  •  QR CODE',W/2,H*0.90);
+ ctx.fillStyle='#78716c';ctx.font=Math.round(W*0.034)+'px system-ui,sans-serif';
+ ctx.fillText(d.instagram||'',W/2,H*0.955);
+}
+function resumo(){const d=dados();return ['Comércio: '+d.nome,'Responsável: '+d.responsavel,'WhatsApp: '+d.whatsapp,
+ 'Instagram: '+d.instagram,'Endereço: '+d.endereco,'Destino: '+d.tipo,'Link: '+d.link,
+ 'Suporte: '+d.tamanho.replace('x',' x ')+' mm','Quantidade: '+d.quantidade,'Preço combinado: R$ '+d.preco,
+ 'Observações: '+d.obs].join('\n')}
+$('gerar').onclick=gerar;
+campos.forEach(c=>$(c).addEventListener('input',gerar));
+$('baixar').onclick=()=>{gerar();const a=document.createElement('a');
+ a.download='arte-qr-'+($('nome').value.trim()||'comercio').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png';
+ a.href=$('previa').toDataURL('image/png');a.click()};
+$('compartilhar').onclick=async()=>{gerar();
+ try{const blob=await new Promise(r=>$('previa').toBlob(r,'image/png'));
+  const arq=new File([blob],'arte-qr-cardapio.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[arq]}))await navigator.share({files:[arq],title:'Arte QR Cardápio NFC',text:resumo()});
+  else if(navigator.share)await navigator.share({title:'Cardápio NFC',text:resumo()});
+  else{await navigator.clipboard.writeText(resumo());alert('Resumo copiado. Baixe a arte e envie junto.')}
+ }catch(e){}};
+$('copiar').onclick=async()=>{await navigator.clipboard.writeText(resumo());alert('Resumo copiado.')};
+function lista(){try{return JSON.parse(localStorage.getItem('cardapio-nfc-comercios')||'[]')}catch(e){return[]}}
+function mostrar(){const l=lista(),el=$('lista');
+ if(!l.length){el.innerHTML='<p class="dica">Nenhum comércio salvo ainda.</p>';return}
+ el.innerHTML='';l.forEach((d,i)=>{const div=document.createElement('div');div.className='salvo';
+  div.innerHTML='<strong></strong><br><span></span><br>';
+  div.querySelector('strong').textContent=d.nome||'Sem nome';
+  div.querySelector('span').textContent=(d.tipo||'')+' • '+(d.quantidade||1)+' display(s)';
+  const b=document.createElement('button');b.className='secundario';b.textContent='Abrir';
+  b.onclick=()=>preencher(d);div.appendChild(b);
+  const x=document.createElement('button');x.className='secundario';x.textContent='Apagar';x.style.marginLeft='8px';
+  x.onclick=()=>{const n=lista();n.splice(i,1);localStorage.setItem('cardapio-nfc-comercios',JSON.stringify(n));mostrar()};
+  div.appendChild(x);el.appendChild(div)})}
+$('salvar').onclick=()=>{const d=dados();if(!d.nome||!d.link){alert('Preencha nome do comércio e link.');return}
+ const l=lista();l.unshift(d);localStorage.setItem('cardapio-nfc-comercios',JSON.stringify(l));mostrar();alert('Comércio salvo neste aparelho.')};
+window.addEventListener('load',()=>{gerar();mostrar()});
+</script>
+</body>
+</html>

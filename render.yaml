@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: cardapio-nfc
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
