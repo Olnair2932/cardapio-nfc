@@ -70,7 +70,9 @@ button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight
 <label for="obs">Observações</label>
 <textarea id="obs" placeholder="Horário, taxa de entrega, o que o dono pediu..."></textarea>
 <button class="principal" id="gerar">Gerar arte do QR Code</button>
-<p class="dica">Depois de gerar: baixe a arte, imprima no tamanho do suporte, cole a etiqueta NFC em branco atrás do cartão e grave o mesmo link nela com o aplicativo NFC Tools. Não bloqueie a etiqueta.</p>
+<button class="principal" id="gravarNfc" style="background:var(--preto);display:none">Gravar etiqueta NFC</button>
+<p class="dica" id="statusNfc" role="status" aria-live="polite"></p>
+<p class="dica">Depois de gerar: baixe a arte, imprima no tamanho do suporte, cole a etiqueta NFC em branco atrás do cartão e grave o mesmo link nela pelo botão Gravar etiqueta NFC (ou pelo aplicativo NFC Tools). Não bloqueie a etiqueta.</p>
 </section>
 
 <section>
@@ -231,6 +233,40 @@ $('exportar').onclick=()=>{const l=lista();if(!l.length){alert('Nenhum comércio
  a.download='backup-cardapio-nfc.json';
  a.href=URL.createObjectURL(new Blob([conteudo],{type:'application/json'}));a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+// A) Gravação NFC direta pelo site (Web NFC, Android/Chrome)
+const suportaNfc='NDEFReader' in window;
+function statusNfc(texto){$('statusNfc').textContent=texto}
+if(suportaNfc){
+ $('gravarNfc').style.display='';
+ statusNfc('Gravação NFC direta disponível neste aparelho. Não bloqueie a etiqueta depois de gravar.');
+}else{
+ statusNfc('Seu navegador não suporta gravação NFC direta. Use NFC Tools ou Chrome no Android.');
+}
+let gravandoNfc=false;
+$('gravarNfc').onclick=async()=>{
+ if(gravandoNfc)return;
+ if(!conferir())return;
+ const d=dados(),link=linkFinal(d);
+ const registro=/^https?:\/\//i.test(link)?{recordType:'url',data:link}:{recordType:'text',data:link};
+ gravandoNfc=true;$('gravarNfc').disabled=true;
+ statusNfc('Aproxime a etiqueta NFC da parte de trás do celular e segure...');
+ try{
+  const leitor=new NDEFReader();
+  const controle=new AbortController();
+  const limite=setTimeout(()=>controle.abort(),60000);
+  try{
+   await leitor.write({records:[registro]},{signal:controle.signal});
+  }finally{clearTimeout(limite)}
+  statusNfc('Gravado com sucesso! Teste encostando o celular na etiqueta: deve abrir '+link);
+ }catch(e){
+  if(e&&e.name==='AbortError')statusNfc('Erro, tente novamente: nenhuma etiqueta foi detectada em 60 segundos. Aproxime a etiqueta e tente de novo.');
+  else if(e&&e.name==='NotAllowedError')statusNfc('Erro, tente novamente: permissão de NFC negada. Ative o NFC do celular e permita o acesso.');
+  else if(e&&e.name==='NotSupportedError')statusNfc('Seu navegador não suporta gravação NFC direta. Use NFC Tools ou Chrome no Android.');
+  else statusNfc('Erro, tente novamente: não consegui gravar. Confira se o NFC está ligado e se a etiqueta não está bloqueada.');
+ }finally{
+  gravandoNfc=false;$('gravarNfc').disabled=false;
+ }
+};
 window.addEventListener('load',()=>{gerar();mostrar()});
 </script>
 </body>
