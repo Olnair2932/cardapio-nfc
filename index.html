@@ -32,27 +32,28 @@ button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight
 <main>
 <section>
 <h2>Dados do comércio</h2>
-<label>Nome do comércio *</label>
+<label for="nome">Nome do comércio *</label>
 <input id="nome" placeholder="Ex.: Pizzaria do Zé">
 <div class="linha">
-<div><label>Responsável</label><input id="responsavel" placeholder="Nome de quem atendeu"></div>
-<div><label>WhatsApp da loja</label><input id="whatsapp" placeholder="(51) 99999-9999" inputmode="tel"></div>
+<div><label for="responsavel">Responsável</label><input id="responsavel" placeholder="Nome de quem atendeu"></div>
+<div><label for="whatsapp">WhatsApp da loja</label><input id="whatsapp" placeholder="(51) 99999-9999" inputmode="tel"></div>
 </div>
 <div class="linha">
-<div><label>Instagram</label><input id="instagram" placeholder="@loja"></div>
-<div><label>Bairro / endereço</label><input id="endereco" placeholder="Bairro, Viamão"></div>
+<div><label for="instagram">Instagram</label><input id="instagram" placeholder="@loja"></div>
+<div><label for="endereco">Bairro / endereço</label><input id="endereco" placeholder="Bairro, Viamão"></div>
 </div>
-<label>Tipo de destino</label>
+<label for="tipo">Tipo de destino</label>
 <select id="tipo">
 <option>Cardápio digital</option><option>Avaliação no Google</option><option>Instagram</option>
 <option>WhatsApp</option><option>Pix</option><option>Wi-Fi</option><option>Outro link</option>
 </select>
-<label>Link que o QR Code e a etiqueta NFC vão abrir *</label>
+<label for="link">Link que o QR Code e a etiqueta NFC vão abrir *</label>
 <input id="link" placeholder="https://...">
-<label>Frase da arte</label>
+<p class="dica" id="linkFinal"></p>
+<label for="frase">Frase da arte</label>
 <input id="frase" value="Encoste o celular ou escaneie">
 <div class="linha">
-<div><label>Tamanho do suporte</label>
+<div><label for="tamanho">Tamanho do suporte</label>
 <select id="tamanho">
 <option value="105x148">A6 — 10,5 x 14,8 cm</option>
 <option value="100x150">10 x 15 cm</option>
@@ -60,13 +61,13 @@ button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight
 <option value="110x160">11 x 16 cm</option>
 <option value="90x110">9 x 11 cm</option>
 </select></div>
-<div><label>Cor principal</label><input id="cor" type="color" value="#e85d04"></div>
+<div><label for="cor">Cor principal</label><input id="cor" type="color" value="#e85d04"></div>
 </div>
 <div class="linha">
-<div><label>Quantidade de displays</label><input id="quantidade" type="number" min="1" value="1"></div>
-<div><label>Preço combinado (R$)</label><input id="preco" placeholder="79,90" inputmode="decimal"></div>
+<div><label for="quantidade">Quantidade de displays</label><input id="quantidade" type="number" min="1" value="1"></div>
+<div><label for="preco">Preço combinado (R$)</label><input id="preco" placeholder="79,90" inputmode="decimal"></div>
 </div>
-<label>Observações</label>
+<label for="obs">Observações</label>
 <textarea id="obs" placeholder="Horário, taxa de entrega, o que o dono pediu..."></textarea>
 <button class="principal" id="gerar">Gerar arte do QR Code</button>
 <p class="dica">Depois de gerar: baixe a arte, imprima no tamanho do suporte, cole a etiqueta NFC em branco atrás do cartão e grave o mesmo link nela com o aplicativo NFC Tools. Não bloqueie a etiqueta.</p>
@@ -82,6 +83,7 @@ button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight
 <button class="secundario" id="salvar">Salvar comércio</button>
 </div>
 <h2 style="margin-top:20px">Comércios salvos neste aparelho</h2>
+<button class="secundario" id="exportar" style="margin-bottom:4px">Exportar backup dos salvos</button>
 <div id="lista"><p class="dica">Nenhum comércio salvo ainda.</p></div>
 </section>
 </main>
@@ -91,48 +93,116 @@ const $=id=>document.getElementById(id);
 const campos=['nome','responsavel','whatsapp','instagram','endereco','tipo','link','frase','tamanho','cor','quantidade','preco','obs'];
 function dados(){const d={};campos.forEach(c=>d[c]=$(c).value.trim());return d}
 function preencher(d){campos.forEach(c=>{if(d[c]!==undefined)$(c).value=d[c]});gerar()}
-function quebrar(ctx,texto,x,y,largura,altura){const palavras=texto.split(' ');let linha='',yy=y;
- for(const p of palavras){const teste=linha?linha+' '+p:p;
-  if(ctx.measureText(teste).width>largura&&linha){ctx.fillText(linha,x,yy);linha=p;yy+=altura}else linha=teste}
- if(linha)ctx.fillText(linha,x,yy);return yy}
+function linkFinal(d){
+ // B) link automático por tipo de destino
+ if(d.tipo==='WhatsApp'){
+  const digitos=(d.whatsapp||'').replace(/\D/g,'');
+  if(digitos.length>=10)return 'https://wa.me/'+(digitos.startsWith('55')?digitos:'55'+digitos);
+ }
+ if(d.tipo==='Instagram'){
+  const arroba=(d.instagram||'').trim().replace(/^@/,'').replace(/\s+/g,'');
+  if(arroba)return 'https://instagram.com/'+arroba;
+ }
+ const bruto=(d.link||'').trim();
+ if(!bruto)return '';
+ if(d.tipo==='Pix'||d.tipo==='Wi-Fi')return bruto; // conteúdo do QR, não é URL
+ return /^https?:\/\//i.test(bruto)?bruto:'https://'+bruto;
+}
+function validar(d){
+ if(!d.nome)return 'Preencha o nome do comércio.';
+ const link=linkFinal(d);
+ if(!link){
+  if(d.tipo==='WhatsApp')return 'Preencha o WhatsApp da loja ou cole o link.';
+  if(d.tipo==='Instagram')return 'Preencha o Instagram da loja ou cole o link.';
+  return 'Preencha o link que o QR Code e a etiqueta NFC vão abrir.';
+ }
+ if(d.tipo!=='Pix'&&d.tipo!=='Wi-Fi'){
+  try{const u=new URL(link);if(!u.hostname.includes('.'))throw 0}
+  catch(e){return 'Confira o link: ele não parece válido. Ex.: https://loja.com.br/cardapio'}
+ }
+ return '';
+}
+function linhas(ctx,texto,largura){
+ const palavras=String(texto||'').split(/\s+/).filter(Boolean),out=[];let linha='';
+ for(const palavra of palavras){
+  const teste=linha?linha+' '+palavra:palavra;
+  if(ctx.measureText(teste).width>largura&&linha){out.push(linha);linha=palavra}else linha=teste;
+ }
+ if(linha)out.push(linha);
+ return out.length?out:[''];
+}
+function textoAjustado(ctx,texto,largura,tamanhoInicial,maxLinhas,peso){
+ // C) diminui a fonte até caber na largura e no número de linhas
+ let tamanho=tamanhoInicial;
+ while(tamanho>10){
+  ctx.font=peso+' '+Math.round(tamanho)+'px system-ui,sans-serif';
+  if(linhas(ctx,texto,largura).length<=maxLinhas)break;
+  tamanho*=0.92;
+ }
+ ctx.font=peso+' '+Math.round(tamanho)+'px system-ui,sans-serif';
+ return {tamanho,partes:linhas(ctx,texto,largura).slice(0,maxLinhas)};
+}
 function gerar(){
  const d=dados(),[wmm,hmm]=d.tamanho.split('x').map(Number);
  const escala=6,canvas=$('previa');canvas.width=wmm*escala;canvas.height=hmm*escala;
  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+ const link=linkFinal(d);
+ $('linkFinal').textContent=link?('QR e NFC vão abrir: '+link):'Preencha o link (ou WhatsApp/Instagram) para gerar o QR.';
  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);
- ctx.fillStyle=d.cor||'#e85d04';ctx.fillRect(0,0,W,H*0.16);
- ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.font='bold '+Math.round(W*0.085)+'px system-ui,sans-serif';
- quebrar(ctx,(d.nome||'Nome do comércio').toUpperCase(),W/2,H*0.075,W*0.88,W*0.095);
- ctx.fillStyle='#1c1917';ctx.font='bold '+Math.round(W*0.062)+'px system-ui,sans-serif';
- ctx.fillText(d.tipo==='Cardápio digital'?'CARDÁPIO DIGITAL':d.tipo.toUpperCase(),W/2,H*0.225);
- const link=d.link||'https://central-d7800.web.app/';
- if(typeof qrcode==='function'){
+ ctx.textAlign='center';
+ // faixa do topo com altura conforme o nome (até 2 linhas)
+ const nome=textoAjustado(ctx,(d.nome||'Nome do comércio').toUpperCase(),W*0.88,W*0.085,2,'bold');
+ const alturaLinhaNome=nome.tamanho*1.18;
+ const faixa=Math.max(H*0.13,nome.partes.length*alturaLinhaNome+H*0.045);
+ ctx.fillStyle=d.cor||'#e85d04';ctx.fillRect(0,0,W,faixa);
+ ctx.fillStyle='#ffffff';
+ nome.partes.forEach((parte,i)=>ctx.fillText(parte,W/2,faixa/2+(i-(nome.partes.length-1)/2)*alturaLinhaNome+nome.tamanho*0.36));
+ // título do destino
+ const titulo=textoAjustado(ctx,d.tipo==='Cardápio digital'?'CARDÁPIO DIGITAL':d.tipo.toUpperCase(),W*0.9,Math.min(W*0.062,H*0.055),1,'bold');
+ ctx.fillStyle='#1c1917';
+ const yTitulo=faixa+H*0.035+titulo.tamanho;
+ ctx.fillText(titulo.partes[0],W/2,yTitulo);
+ // rodapé reservado: frase (até 2 linhas) + NFC + instagram
+ const frase=textoAjustado(ctx,d.frase||'Encoste o celular ou escaneie',W*0.86,Math.min(W*0.055,H*0.05),2,'bold');
+ const alturaFrase=frase.partes.length*frase.tamanho*1.2;
+ const tamanhoNfc=Math.min(W*0.05,H*0.045),tamanhoInsta=Math.min(W*0.034,H*0.032);
+ const alturaRodape=alturaFrase+tamanhoNfc*1.5+tamanhoInsta*1.6+H*0.03;
+ // QR no espaço que sobra, sem sobrepor título nem rodapé
+ const topoQr=yTitulo+H*0.03,baseQr=H-alturaRodape;
+ const lado=Math.max(80,Math.min(W*0.72,baseQr-topoQr));
+ const y0=topoQr+Math.max(0,(baseQr-topoQr-lado)/2);
+ if(typeof qrcode==='function'&&link){
   const qr=qrcode(0,'M');qr.addData(link);qr.make();
-  const n=qr.getModuleCount(),lado=Math.min(W*0.72,H*0.46),cel=lado/n,x0=(W-lado)/2,y0=H*0.27;
+  const n=qr.getModuleCount(),cel=lado/n,x0=(W-lado)/2;
   ctx.fillStyle='#ffffff';ctx.fillRect(x0-cel*2,y0-cel*2,lado+cel*4,lado+cel*4);
   ctx.fillStyle='#000000';
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))ctx.fillRect(x0+c*cel,y0+r*cel,Math.ceil(cel),Math.ceil(cel));
  }else{
-  ctx.fillStyle='#78716c';ctx.font=Math.round(W*0.045)+'px system-ui,sans-serif';
-  ctx.fillText('Carregando gerador de QR...',W/2,H*0.48);setTimeout(gerar,700);
+  ctx.fillStyle='#78716c';ctx.font=Math.round(Math.min(W*0.045,H*0.04))+'px system-ui,sans-serif';
+  ctx.fillText(link?'Carregando gerador de QR...':'Preencha o link para gerar o QR',W/2,y0+lado/2);
+  if(link)setTimeout(gerar,700);
  }
- ctx.fillStyle='#1c1917';ctx.font='bold '+Math.round(W*0.055)+'px system-ui,sans-serif';
- quebrar(ctx,d.frase||'Encoste o celular ou escaneie',W/2,H*0.80,W*0.86,W*0.065);
- ctx.fillStyle=d.cor||'#e85d04';ctx.font='bold '+Math.round(W*0.05)+'px system-ui,sans-serif';
- ctx.fillText('NFC  •  QR CODE',W/2,H*0.90);
- ctx.fillStyle='#78716c';ctx.font=Math.round(W*0.034)+'px system-ui,sans-serif';
- ctx.fillText(d.instagram||'',W/2,H*0.955);
+ let y=H-alturaRodape+H*0.015+frase.tamanho;
+ ctx.fillStyle='#1c1917';ctx.font='bold '+Math.round(frase.tamanho)+'px system-ui,sans-serif';
+ frase.partes.forEach(parte=>{ctx.fillText(parte,W/2,y);y+=frase.tamanho*1.2});
+ ctx.fillStyle=d.cor||'#e85d04';ctx.font='bold '+Math.round(tamanhoNfc)+'px system-ui,sans-serif';
+ ctx.fillText('NFC  •  QR CODE',W/2,y+tamanhoNfc*0.35);
+ if(d.instagram){
+  ctx.fillStyle='#78716c';ctx.font=Math.round(tamanhoInsta)+'px system-ui,sans-serif';
+  ctx.fillText(d.instagram.startsWith('@')?d.instagram:'@'+d.instagram,W/2,y+tamanhoNfc*0.35+tamanhoInsta*1.5);
+ }
 }
 function resumo(){const d=dados();return ['Comércio: '+d.nome,'Responsável: '+d.responsavel,'WhatsApp: '+d.whatsapp,
- 'Instagram: '+d.instagram,'Endereço: '+d.endereco,'Destino: '+d.tipo,'Link: '+d.link,
+ 'Instagram: '+d.instagram,'Endereço: '+d.endereco,'Destino: '+d.tipo,'Link: '+linkFinal(d),
  'Suporte: '+d.tamanho.replace('x',' x ')+' mm','Quantidade: '+d.quantidade,'Preço combinado: R$ '+d.preco,
  'Observações: '+d.obs].join('\n')}
+function conferir(){const erro=validar(dados());if(erro){alert(erro);return false}return true}
 $('gerar').onclick=gerar;
 campos.forEach(c=>$(c).addEventListener('input',gerar));
-$('baixar').onclick=()=>{gerar();const a=document.createElement('a');
- a.download='arte-qr-'+($('nome').value.trim()||'comercio').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png';
+$('baixar').onclick=()=>{if(!conferir())return;gerar();const a=document.createElement('a');
+ a.download='arte-qr-'+($('nome').value.trim()||'comercio').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')+'.png';
  a.href=$('previa').toDataURL('image/png');a.click()};
-$('compartilhar').onclick=async()=>{gerar();
+$('compartilhar').onclick=async()=>{if(!conferir())return;gerar();
  try{const blob=await new Promise(r=>$('previa').toBlob(r,'image/png'));
   const arq=new File([blob],'arte-qr-cardapio.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[arq]}))await navigator.share({files:[arq],title:'Arte QR Cardápio NFC',text:resumo()});
@@ -152,8 +222,15 @@ function mostrar(){const l=lista(),el=$('lista');
   const x=document.createElement('button');x.className='secundario';x.textContent='Apagar';x.style.marginLeft='8px';
   x.onclick=()=>{const n=lista();n.splice(i,1);localStorage.setItem('cardapio-nfc-comercios',JSON.stringify(n));mostrar()};
   div.appendChild(x);el.appendChild(div)})}
-$('salvar').onclick=()=>{const d=dados();if(!d.nome||!d.link){alert('Preencha nome do comércio e link.');return}
+$('salvar').onclick=()=>{const d=dados();const erro=validar(d);if(erro){alert(erro);return}
+ d.link=linkFinal(d);
  const l=lista();l.unshift(d);localStorage.setItem('cardapio-nfc-comercios',JSON.stringify(l));mostrar();alert('Comércio salvo neste aparelho.')};
+$('exportar').onclick=()=>{const l=lista();if(!l.length){alert('Nenhum comércio salvo para exportar.');return}
+ const conteudo=JSON.stringify({exportadoEm:new Date().toISOString(),comercios:l},null,2);
+ const a=document.createElement('a');
+ a.download='backup-cardapio-nfc.json';
+ a.href=URL.createObjectURL(new Blob([conteudo],{type:'application/json'}));a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 window.addEventListener('load',()=>{gerar();mostrar()});
 </script>
 </body>
