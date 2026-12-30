@@ -101,6 +101,8 @@ button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight
 <img id="previaFoto" alt="Foto enviada da loja" style="display:none;width:100%;border-radius:12px;border:1px solid var(--borda)">
 <label for="promptVideo">Texto do anúncio (prompt do vídeo)</label>
 <textarea id="promptVideo" placeholder="Ex.: anúncio da loja, movimento de câmera suave, luz bonita, clima convidativo"></textarea>
+<label for="duracaoVideo">Duração do vídeo (usa créditos)</label>
+<select id="duracaoVideo"><option value="4">4 segundos (4 créditos)</option><option value="6">6 segundos (6 créditos)</option><option value="8">8 segundos (8 créditos)</option></select>
 <button class="principal" id="gerarVideo" style="background:var(--preto)">Gerar vídeo anúncio</button>
 <p class="dica" id="statusVideo" role="status" aria-live="polite"></p>
 <video id="previaVideo" controls playsinline style="display:none;width:100%;border-radius:12px;border:1px solid var(--borda)"></video>
@@ -334,7 +336,7 @@ $('gerarVideo').onclick=async()=>{
  $('gerarVideo').disabled=true;
  statusVideo('Gerando vídeo anúncio... isso pode levar alguns minutos. Não feche esta tela.');
  try{
-  const job=await api('/api/video',{method:'POST',body:JSON.stringify({imageAssetId:fotoEnviada.assetId,prompt:$('promptVideo').value.trim()||promptPadrao(),duration:4})});
+  const job=await api('/api/video',{method:'POST',body:JSON.stringify({imageAssetId:fotoEnviada.assetId,prompt:$('promptVideo').value.trim()||promptPadrao(),duration:Number($('duracaoVideo').value)})});
   let atual=job;
   for(let i=0;i<60&&atual.status==='pending';i++){
    await new Promise(ok=>setTimeout(ok,5000));
