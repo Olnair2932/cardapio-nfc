@@ -1,6 +1,18 @@
 services:
   - type: web
     name: cardapio-nfc
-    runtime: static
+    runtime: node
+    plan: free
     buildCommand: ""
-    staticPublishPath: .
+    startCommand: node server.js
+    envVars:
+      # Valores reais são colocados pelo dono no dashboard do Render.
+      # Nunca colocar credencial neste arquivo.
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: APP_PIN
+        sync: false

@@ -1,0 +1,1 @@
+{"description":"Coleta de dados do comércio, arte QR/NFC e vídeo anúncio da loja (Cloudinary)","engines":{"node":">=18"},"main":"server.js","name":"cardapio-nfc","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
