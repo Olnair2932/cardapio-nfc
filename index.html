@@ -111,6 +111,22 @@ button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight
 <button class="secundario" id="compartilharVideo">Compartilhar</button>
 </div>
 </section>
+
+<section>
+<h2>🎥 Vídeo Pro cinematográfico</h2>
+<p class="dica">Qualidade de cinema a partir da foto enviada: apresentador falando em frente à loja e depois pilotando a moto de delivery pelas lojas de Viamão. Usa a IA Kling e consome saldo fal, por isso pede PIN ou sua própria chave. A voz em português entra na montagem final.</p>
+<label for="falKeyUsuario">Sua chave fal (opcional)</label>
+<input id="falKeyUsuario" type="password" autocomplete="off" placeholder="Cole sua chave fal para gerar no seu saldo, sem PIN">
+<p class="dica">A chave fica só neste navegador e não é salva no servidor. Sem chave, vale o PIN do operador.</p>
+<label for="duracaoPro">Duração do vídeo Pro</label>
+<select id="duracaoPro"><option value="5">5 segundos</option><option value="10" selected>10 segundos</option><option value="15">15 segundos</option></select>
+<button class="principal" id="gerarPro" style="background:var(--preto)">🎥 Gerar vídeo Pro</button>
+<p class="dica" id="statusPro" role="status" aria-live="polite">Primeiro envie a foto para o Cloudinary, depois gere o vídeo Pro.</p>
+<video id="previaPro" controls playsinline style="display:none;width:100%;border-radius:12px;border:1px solid var(--borda)"></video>
+<div class="botoes" id="acoesPro" style="display:none">
+<a id="baixarPro" download="video-pro.mp4"><button class="secundario" style="width:100%">Baixar vídeo Pro</button></a>
+</div>
+</section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 <script>
@@ -362,6 +378,29 @@ $('compartilharVideo').onclick=async()=>{
  else{await navigator.clipboard.writeText(texto);statusVideo('Link do vídeo copiado.')}
 };
 window.addEventListener('load',()=>{gerar();mostrar()});
+</script>
+<script>
+$('falKeyUsuario').value=localStorage.getItem('falKeyUsuario')||'';
+$('gerarPro').onclick=async()=>{
+ const falKey=$('falKeyUsuario').value.trim();
+ if(falKey)localStorage.setItem('falKeyUsuario',falKey);else localStorage.removeItem('falKeyUsuario');
+ if(!fotoEnviada||!fotoEnviada.url)return $('statusPro').textContent='Envie a foto para o Cloudinary primeiro.';
+ if(!pin()&&!falKey)return $('statusPro').textContent='Digite o PIN do operador ou cole sua chave fal.';
+ $('gerarPro').disabled=true;$('statusPro').textContent='Enviando para a IA Pro... pode levar alguns minutos.';
+ try{
+  let atual=await api('/api/video-pro',{method:'POST',body:JSON.stringify({image_url:fotoEnviada.url,loja:dados().nome,duration:Number($('duracaoPro').value),fal_key:falKey})});
+  for(let i=0;i<120&&atual.status!=='COMPLETED';i++){
+   await new Promise(r=>setTimeout(r,10000));
+   atual=await api('/api/video-pro/status',{method:'POST',body:JSON.stringify({status_url:atual.status_url,response_url:atual.response_url,fal_key:falKey})});
+   $('statusPro').textContent='Gerando vídeo Pro... status: '+(atual.status||'processando');
+  }
+  if(atual.status!=='COMPLETED'||!atual.url)throw new Error('O vídeo Pro não ficou pronto. Confira o saldo da IA.');
+  $('previaPro').src=atual.url;$('previaPro').style.display='';
+  $('baixarPro').href=atual.url;$('acoesPro').style.display='';
+  $('statusPro').textContent='Vídeo Pro pronto!';
+ }catch(e){$('statusPro').textContent='Erro: '+e.message}
+ finally{$('gerarPro').disabled=false}
+};
 </script>
 </body>
 </html>

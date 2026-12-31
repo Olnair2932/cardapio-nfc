@@ -11,6 +11,7 @@ const CLOUD = process.env.CLOUDINARY_CLOUD_NAME || '';
 const API_KEY = process.env.CLOUDINARY_API_KEY || '';
 const API_SECRET = process.env.CLOUDINARY_API_SECRET || '';
 const APP_PIN = process.env.APP_PIN || '';
+const FAL_KEY = process.env.FAL_KEY || '';
 const PASTA = 'cardapio-nfc/lojas';
 
 function cors(res) {
@@ -62,6 +63,18 @@ async function cloudinaryVideo(metodo, caminho, corpo) {
   return { status: resp.status, dados };
 }
 
+async function falChamar(metodo, url, corpo, chaveUsuario) {
+  const chave = String(chaveUsuario || '').trim() || FAL_KEY;
+  if (!chave) return { status: 503, dados: { erro: 'A chave da IA de vídeo Pro ainda não foi colocada no servidor (Render).' } };
+  if (!url.startsWith('https://queue.fal.run/fal-ai/kling-video/')) return { status: 400, dados: { erro: 'Endereço de status inválido.' } };
+  const resp = await fetch(url, { method: metodo, headers: { Authorization: 'Key ' + chave, 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const dados = await resp.json().catch(() => ({}));
+  return { status: resp.status, dados };
+}
+function chaveUsuarioOk(chave) {
+  return !chave || (chave.length <= 200 && /^[A-Za-z0-9_\-:]+$/.test(chave));
+}
+
 const servidor = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') { cors(res); res.writeHead(204); return res.end(); }
   const url = new URL(req.url, 'http://localhost');
@@ -73,7 +86,41 @@ const servidor = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/api/status') {
-      return json(res, 200, { cloudinary: configurado(), pin: Boolean(APP_PIN) });
+      return json(res, 200, { cloudinary: configurado(), pin: Boolean(APP_PIN), fal: Boolean(FAL_KEY) });
+    }
+
+    // Vídeo Pro cinematográfico (Kling via fal.ai): PIN do operador ou chave fal do próprio usuário.
+    if (req.method === 'POST' && (url.pathname === '/api/video-pro' || url.pathname === '/api/video-pro/status')) {
+      const corpo = await lerCorpo(req);
+      const chaveUsuario = String(corpo.fal_key || '').trim();
+      if (!chaveUsuarioOk(chaveUsuario)) return json(res, 400, { erro: 'Chave fal inválida.' });
+      if (!chaveUsuario && !pinOk(req)) return json(res, 401, { erro: 'PIN incorreto ou cole sua chave fal.' });
+      if (url.pathname === '/api/video-pro') {
+        const imagem = String(corpo.image_url || '').trim();
+        if (!imagem.startsWith('https://res.cloudinary.com/') || imagem.length > 500) return json(res, 400, { erro: 'Envie a foto da loja antes de gerar o vídeo Pro.' });
+        const loja = String(corpo.loja || '').slice(0, 80);
+        const duracao = [5, 10, 15].includes(Number(corpo.duration)) ? Number(corpo.duration) : 10;
+        const metade = Math.max(2, Math.floor(duracao / 2));
+        const { status, dados } = await falChamar('POST', 'https://queue.fal.run/fal-ai/kling-video/v3/standard/image-to-video', {
+          start_image_url: imagem,
+          multi_prompt: [
+            { prompt: ('Vertical cinematic video, same presenter from the photo smiling and talking to camera in front of a real local store in Viamao, Brazil, natural daylight, realistic skin, smooth handheld camera, no invented text, no extra logos. Store: ' + (loja || 'local store')).slice(0, 512), duration: String(metade) },
+            { prompt: 'Vertical cinematic video, same presenter riding a delivery motorcycle slowly past local stores in Viamao, Brazil, red delivery box, realistic motion, natural daylight, smooth tracking camera, no invented text, no extra logos.', duration: String(duracao - metade) },
+          ],
+          shot_type: 'customize', duration: String(duracao), generate_audio: false,
+          negative_prompt: 'blur, distort, low quality, deformed text, extra logos, watermark, flickering, extra fingers', cfg_scale: 0.5,
+        }, chaveUsuario);
+        if (status >= 400) return json(res, status, { erro: dados.erro || dados.detail || 'A IA de vídeo Pro recusou a geração. Confira saldo e chave.' });
+        return json(res, 201, { request_id: dados.request_id, status_url: dados.status_url, response_url: dados.response_url, status: 'IN_QUEUE' });
+      }
+      const st = await falChamar('GET', String(corpo.status_url || ''), null, chaveUsuario);
+      if (st.status >= 400) return json(res, st.status, { erro: st.dados.erro || 'Não consegui consultar o vídeo Pro.' });
+      const saida = { status: st.dados.status };
+      if (st.dados.status === 'COMPLETED') {
+        const resp2 = await falChamar('GET', String(corpo.response_url || ''), null, chaveUsuario);
+        saida.url = resp2.dados.video && resp2.dados.video.url;
+      }
+      return json(res, 200, saida);
     }
 
     if (url.pathname.startsWith('/api/')) {
