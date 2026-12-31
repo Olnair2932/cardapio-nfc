@@ -88,6 +88,29 @@ button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight
 <button class="secundario" id="exportar" style="margin-bottom:4px">Exportar backup dos salvos</button>
 <div id="lista"><p class="dica">Nenhum comércio salvo ainda.</p></div>
 </section>
+
+<section>
+<h2>Vídeo anúncio da loja</h2>
+<p class="dica">Envie uma foto do comércio para o Cloudinary e gere um vídeo anúncio vertical (9:16, 4 segundos, sem áudio) para Reels e WhatsApp. Gerar vídeo usa créditos da sua conta Cloudinary, por isso pede seu PIN.</p>
+<label for="pin">PIN do operador</label>
+<input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Seu PIN">
+<label for="fotoLoja">Foto do comércio</label>
+<input id="fotoLoja" type="file" accept="image/*">
+<button class="secundario" id="enviarFoto" style="width:100%;margin-top:10px">Enviar foto para o Cloudinary</button>
+<p class="dica" id="statusFoto" role="status" aria-live="polite"></p>
+<img id="previaFoto" alt="Foto enviada da loja" style="display:none;width:100%;border-radius:12px;border:1px solid var(--borda)">
+<label for="promptVideo">Texto do anúncio (prompt do vídeo)</label>
+<textarea id="promptVideo" placeholder="Ex.: anúncio da loja, movimento de câmera suave, luz bonita, clima convidativo"></textarea>
+<label for="duracaoVideo">Duração do vídeo (usa créditos)</label>
+<select id="duracaoVideo"><option value="4">4 segundos (4 créditos)</option><option value="6">6 segundos (6 créditos)</option><option value="8">8 segundos (8 créditos)</option></select>
+<button class="principal" id="gerarVideo" style="background:var(--preto)">Gerar vídeo anúncio</button>
+<p class="dica" id="statusVideo" role="status" aria-live="polite"></p>
+<video id="previaVideo" controls playsinline style="display:none;width:100%;border-radius:12px;border:1px solid var(--borda)"></video>
+<div class="botoes" id="acoesVideo" style="display:none">
+<a id="baixarVideo" download="video-anuncio.mp4"><button class="secundario" style="width:100%">Baixar vídeo</button></a>
+<button class="secundario" id="compartilharVideo">Compartilhar</button>
+</div>
+</section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 <script>
@@ -266,6 +289,76 @@ $('gravarNfc').onclick=async()=>{
  }finally{
   gravandoNfc=false;$('gravarNfc').disabled=false;
  }
+};
+
+// Cloudinary: upload da foto + vídeo anúncio (credenciais só no backend/Render)
+let fotoEnviada=null,videoGerado=null;
+function statusFoto(t){$('statusFoto').textContent=t}
+function statusVideo(t){$('statusVideo').textContent=t}
+function pin(){return $('pin').value.trim()}
+async function api(caminho,opcoes){
+ const r=await fetch(caminho,Object.assign({headers:{'Content-Type':'application/json','x-app-pin':pin()}},opcoes||{}));
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(d.erro||'Erro inesperado. Tente novamente.');
+ return d;
+}
+function promptPadrao(){
+ const d=dados();
+ return 'Vídeo anúncio curto para loja local em Viamão, RS. Movimento de câmera suave, mostrando a fachada / produto da foto, iluminação natural, sem texto inventado, sem pessoas inventadas, foco no comércio real da foto. Loja: '+(d.nome||'local')+'.';
+}
+$('promptVideo').addEventListener('focus',()=>{if(!$('promptVideo').value.trim())$('promptVideo').value=promptPadrao()});
+$('enviarFoto').onclick=async()=>{
+ const arquivo=$('fotoLoja').files[0];
+ if(!pin())return statusFoto('Digite seu PIN do operador primeiro.');
+ if(!arquivo)return statusFoto('Escolha uma foto do comércio primeiro.');
+ $('enviarFoto').disabled=true;statusFoto('Enviando foto para o Cloudinary...');
+ try{
+  const ass=await api('/api/cloudinary/assinatura',{method:'POST',body:'{}'});
+  const form=new FormData();
+  form.append('file',arquivo);
+  form.append('api_key',ass.apiKey);
+  form.append('timestamp',ass.timestamp);
+  form.append('folder',ass.folder);
+  form.append('signature',ass.signature);
+  const r=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(ass.cloudName)+'/image/upload',{method:'POST',body:form});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error((d.error&&d.error.message)||'O Cloudinary recusou o envio da foto.');
+  fotoEnviada={assetId:d.asset_id,publicId:d.public_id,url:d.secure_url};
+  $('previaFoto').src=d.secure_url;$('previaFoto').style.display='';
+  if(!$('promptVideo').value.trim())$('promptVideo').value=promptPadrao();
+  statusFoto('Foto enviada e guardada no Cloudinary. Agora é só gerar o vídeo anúncio.');
+ }catch(e){statusFoto('Erro: '+e.message)}
+ finally{$('enviarFoto').disabled=false}
+};
+$('gerarVideo').onclick=async()=>{
+ if(!pin())return statusVideo('Digite seu PIN do operador primeiro.');
+ if(!fotoEnviada)return statusVideo('Envie a foto da loja antes de gerar o vídeo.');
+ $('gerarVideo').disabled=true;
+ statusVideo('Gerando vídeo anúncio... isso pode levar alguns minutos. Não feche esta tela.');
+ try{
+  const job=await api('/api/video',{method:'POST',body:JSON.stringify({imageAssetId:fotoEnviada.assetId,prompt:$('promptVideo').value.trim()||promptPadrao(),duration:Number($('duracaoVideo').value)})});
+  let atual=job;
+  for(let i=0;i<60&&atual.status==='pending';i++){
+   await new Promise(ok=>setTimeout(ok,5000));
+   atual=await api('/api/video/'+encodeURIComponent(job.job_id));
+   statusVideo('Gerando vídeo anúncio... aguardando o Cloudinary ('+((i+1)*5)+'s).');
+  }
+  if(atual.status!=='completed'||!atual.url)throw new Error(atual.message||'O vídeo não ficou pronto. Confira os créditos do Image to Video e tente de novo.');
+  videoGerado={publicId:atual.public_id,url:atual.url};
+  $('previaVideo').src=atual.url;$('previaVideo').style.display='';
+  $('baixarVideo').href=atual.url;$('acoesVideo').style.display='grid';
+  const videos=JSON.parse(localStorage.getItem('videosAnuncio')||'[]');
+  videos.unshift({loja:dados().nome,publicId:atual.public_id,url:atual.url,data:new Date().toISOString()});
+  localStorage.setItem('videosAnuncio',JSON.stringify(videos.slice(0,50)));
+  statusVideo('Vídeo anúncio pronto! Confira a prévia, baixe ou compartilhe.');
+ }catch(e){statusVideo('Erro: '+e.message)}
+ finally{$('gerarVideo').disabled=false}
+};
+$('compartilharVideo').onclick=async()=>{
+ if(!videoGerado)return;
+ const texto='Vídeo anúncio '+(dados().nome||'da loja')+': '+videoGerado.url;
+ if(navigator.share){try{await navigator.share({title:'Vídeo anúncio',text:texto,url:videoGerado.url})}catch(e){}}
+ else{await navigator.clipboard.writeText(texto);statusVideo('Link do vídeo copiado.')}
 };
 window.addEventListener('load',()=>{gerar();mostrar()});
 </script>
