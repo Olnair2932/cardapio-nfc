@@ -127,6 +127,20 @@ button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight
 <a id="baixarPro" download="video-pro.mp4"><button class="secundario" style="width:100%">Baixar vídeo Pro</button></a>
 </div>
 </section>
+
+<section>
+<h2>💬 Terceira opção: gerar com o Muse no chat</h2>
+<p class="dica">Sem saldo e sem chave: gere o roteiro e a descrição aqui, copie o pedido completo e cole no chat do Muse junto com as fotos da loja. O Muse monta o vídeo com apresentador e te entrega pronto.</p>
+<p class="dica">Ainda não tem o Muse? Use o código de convite do Viamão Delivery: <b>5F2YBA</b></p>
+<button class="principal" id="gerarPedidoMuse" style="background:var(--preto)">Gerar roteiro e descrição</button>
+<label for="pedidoMuse">Pedido pronto para colar no Muse</label>
+<textarea id="pedidoMuse" rows="8" placeholder="Toque em Gerar roteiro e descrição"></textarea>
+<div class="botoes">
+<button class="secundario" id="copiarPedidoMuse">Copiar pedido para o Muse</button>
+<button class="secundario" id="compartilharPedidoMuse">Compartilhar</button>
+</div>
+<p class="dica" id="msgMuse" role="status" aria-live="polite"></p>
+</section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 <script>
@@ -401,6 +415,23 @@ $('gerarPro').onclick=async()=>{
  }catch(e){$('statusPro').textContent='Erro: '+e.message}
  finally{$('gerarPro').disabled=false}
 };
+</script>
+<script>
+function montarPedidoMuse(){
+ const d=dados();const loja=d.nome||'minha loja';
+ const roteiro='Olha só o que tem na '+loja+'! '+(d.frase||'Oferta especial hoje!')+' Chama a loja no WhatsApp e garante o seu antes que acabe!';
+ const descricao='🎬 '+loja+' em Viamão/RS\n'+(d.frase||'')+'\nChama no WhatsApp e pede o seu!\n#Viamão #ViamãoDelivery #comérciolocal';
+ const texto=['Muse, usa o app Vídeo de Anúncio para Lojas e gera meu vídeo com apresentador falando.',
+ 'Loja: '+loja,'WhatsApp: '+(d.whatsapp||'-'),'Instagram: '+(d.instagram||'-'),'Endereço: '+(d.endereco||'-'),'',
+ 'ROTEIRO:',roteiro,'',
+ 'DESCRIÇÃO / LEGENDA:',descricao,'',
+ 'Vou enviar as fotos da loja, produtos, preços e promoções nesta conversa. Monta o vídeo vertical pronto para Reels e WhatsApp.',
+ 'Código de convite Muse do Viamão Delivery: 5F2YBA'].join('\n');
+ $('pedidoMuse').value=texto;return texto;
+}
+$('gerarPedidoMuse').onclick=()=>{montarPedidoMuse();$('msgMuse').textContent='Roteiro e descrição gerados. Agora copie e cole no chat do Muse com as fotos.';};
+$('copiarPedidoMuse').onclick=async()=>{const t=$('pedidoMuse').value.trim()||montarPedidoMuse();try{await navigator.clipboard.writeText(t);$('msgMuse').textContent='Pedido copiado! Cole no chat do Muse e envie as fotos da loja.';}catch(e){$('pedidoMuse').select();document.execCommand('copy');$('msgMuse').textContent='Pedido copiado!';}};
+$('compartilharPedidoMuse').onclick=async()=>{const t=$('pedidoMuse').value.trim()||montarPedidoMuse();if(navigator.share){try{await navigator.share({title:'Pedido de vídeo para o Muse',text:t});}catch(e){}}else{$('copiarPedidoMuse').click();}};
 </script>
 </body>
 </html>
