@@ -304,7 +304,7 @@ async function api(caminho,opcoes){
 }
 function promptPadrao(){
  const d=dados();
- return 'Anúncio da loja '+(d.nome||'local')+': movimento de câmera suave e cinematográfico sobre a foto do comércio, luz bonita, clima convidativo, destacando o ambiente e os produtos, sem inventar texto.';
+ return 'Vídeo anúncio curto para loja local em Viamão, RS. Movimento de câmera suave, mostrando a fachada / produto da foto, iluminação natural, sem texto inventado, sem pessoas inventadas, foco no comércio real da foto. Loja: '+(d.nome||'local')+'.';
 }
 $('promptVideo').addEventListener('focus',()=>{if(!$('promptVideo').value.trim())$('promptVideo').value=promptPadrao()});
 $('enviarFoto').onclick=async()=>{
