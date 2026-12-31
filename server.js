@@ -13,7 +13,13 @@ const API_SECRET = process.env.CLOUDINARY_API_SECRET || '';
 const APP_PIN = process.env.APP_PIN || '';
 const PASTA = 'cardapio-nfc/lojas';
 
+function cors(res) {
+  res.setHeader('Access-Control-Allow-Origin', 'https://cardapio-nfc.onrender.com');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-pin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+}
 function json(res, status, obj) {
+  cors(res);
   const corpo = JSON.stringify(obj);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(corpo);
@@ -57,6 +63,7 @@ async function cloudinaryVideo(metodo, caminho, corpo) {
 }
 
 const servidor = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') { cors(res); res.writeHead(204); return res.end(); }
   const url = new URL(req.url, 'http://localhost');
   try {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {

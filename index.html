@@ -296,8 +296,9 @@ let fotoEnviada=null,videoGerado=null;
 function statusFoto(t){$('statusFoto').textContent=t}
 function statusVideo(t){$('statusVideo').textContent=t}
 function pin(){return $('pin').value.trim()}
+const API_BASE=location.hostname==='cardapio-nfc.onrender.com'?'https://cardapio-nfc-api.onrender.com':'';
 async function api(caminho,opcoes){
- const r=await fetch(caminho,Object.assign({headers:{'Content-Type':'application/json','x-app-pin':pin()}},opcoes||{}));
+ const r=await fetch(API_BASE+caminho,Object.assign({headers:{'Content-Type':'application/json','x-app-pin':pin()}},opcoes||{}));
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(d.erro||'Erro inesperado. Tente novamente.');
  return d;
